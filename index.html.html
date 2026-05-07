@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MathLogic.bot — AI Math Tutor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #3b82f6;
+    --accent2: #6366f1;
+    --accent3: #22d3ee;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --muted2: #94a3b8;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── TAB NAV ─── */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    background: linear-gradient(135deg, var(--accent3), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-dot { color: var(--accent); -webkit-text-fill-color: var(--accent3); }
+
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 4px;
+  }
+
+  .tab {
+    padding: 7px 18px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--muted2);
+    transition: all .2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    background: var(--accent);
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 20px;
+    margin-left: 6px;
+    font-weight: 600;
+    letter-spacing: .4px;
+  }
+
+  /* ─── PANELS ─── */
+  .panel { display: none; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; }
+
+  /* ═══════════════════════════════════
+     PANEL 1 — VIDEO CALL + WHITEBOARD
+  ═══════════════════════════════════ */
+  #panel-vc {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .vc-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    position: relative;
+    background: #07090f;
+  }
+
+  /* Avatar area */
+  .avatar-stage {
+    position: relative;
+    height: 200px;
+    background: linear-gradient(160deg, #0d1b33 0%, #07090f 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .avatar-glow {
+    position: absolute;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,.25) 0%, transparent 70%);
+    animation: pulse-glow 2.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%,100% { transform: scale(1); opacity: .6; }
+    50% { transform: scale(1.15); opacity: 1; }
+  }
+
+  .avatar-face {
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1d3a6e, #2563eb);
+    border: 3px solid rgba(99,102,241,.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 0 30px rgba(59,130,246,.4);
+  }
+
+  .avatar-rings {
+    position: absolute;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(99,102,241,.3);
+    animation: ring-expand 2.5s ease-in-out infinite;
+    z-index: 1;
+  }
+
+  .avatar-rings:nth-child(2) { width: 145px; height: 145px; animation-delay: .6s; }
+  .avatar-rings:nth-child(3) { width: 170px; height: 170px; animation-delay: 1.2s; }
+
+  @keyframes ring-expand {
+    0% { opacity: .8; transform: scale(.9); }
+    100% { opacity: 0; transform: scale(1.1); }
+  }
+
+  .avatar-status {
+    position: absolute;
+    bottom: 12px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,.15);
+    border: 1px solid rgba(16,185,129,.3);
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 11px; color: var(--green);
+    font-weight: 500;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .voice-bars {
+    display: flex; gap: 3px; align-items: flex-end; height: 16px;
+  }
+
+  .voice-bar {
+    width: 3px;
+    background: var(--green);
+    border-radius: 2px;
+    animation: voice-anim 0.8s ease-in-out infinite;
+  }
+
+  .voice-bar:nth-child(1){height:40%;animation-delay:0s}
+  .voice-bar:nth-child(2){height:80%;animation-delay:.15s}
+  .voice-bar:nth-child(3){height:60%;animation-delay:.3s}
+  .voice-bar:nth-child(4){height:100%;animation-delay:.45s}
+  .voice-bar:nth-child(5){height:50%;animation-delay:.6s}
+
+  @keyframes voice-anim {
+    0%,100%{transform:scaleY(1)} 50%{transform:scaleY(.3)}
+  }
+
+  /* Whiteboard */
+  .whiteboard {
+    flex: 1;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 50%, #0d1625 0%, #07090f 100%);
+    overflow: hidden;
+  }
+
+  .wb-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .wb-content {
+    position: relative; z-index: 2;
+    padding: 28px 32px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .wb-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted2);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .formula-box {
+    background: rgba(59,130,246,.08);
+    border: 1px solid rgba(59,130,246,.25);
+    border-radius: 14px;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .formula-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .formula-main {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 500;
+    color: #fff;
+    line-height: 1.3;
+  }
+
+  .formula-main .f-highlight {
+    color: var(--accent3);
+    text-shadow: 0 0 20px rgba(34,211,238,.5);
+  }
+
+  .formula-breakdown {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+
+  .fb-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--muted2);
+  }
+
+  .fb-item span { color: var(--accent3); font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+
+  /* Orange circle analogy */
+  .analogy-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .circle-viz {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .mini-circle {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f97316, #fb923c);
+    position: relative;
+    border: 2px solid rgba(251,146,60,.4);
+    box-shadow: 0 0 12px rgba(249,115,22,.3);
+    flex-shrink: 0;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .mini-circle:nth-child(2){animation-delay:.5s}
+  .mini-circle:nth-child(3){animation-delay:1s}
+  .mini-circle:nth-child(4){animation-delay:1.5s}
+
+  @keyframes float {
+    0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)}
+  }
+
+  .equals-sign {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    color: var(--muted);
+    margin: 0 4px;
+  }
+
+  .orange-ball {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fb923c, #ea580c);
+    border: 2px solid rgba(251,146,60,.5);
+    box-shadow: 0 0 20px rgba(249,115,22,.4);
+    flex-shrink: 0;
+  }
+
+  .analogy-text {
+    font-size: 12px;
+    color: var(--muted2);
+    line-height: 1.6;
+    background: rgba(255,255,255,.03);
+    border-left: 2px solid var(--yellow);
+    padding: 8px 12px;
+    border-radius: 0 8px 8px 0;
+    flex: 1;
+  }
+
+  .analogy-text strong { color: var(--yellow); }
+
+  /* Whiteboard tools */
+  .wb-toolbar {
+    position: absolute;
+    top: 16px; right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .wb-tool {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all .15s;
+    color: var(--muted2);
+  }
+
+  .wb-tool:hover, .wb-tool.active {
+    background: var(--surface2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* VC Controls */
+  .vc-controls {
+    position: absolute;
+    bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    z-index: 10;
+    background: rgba(11,15,26,.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px 16px;
+  }
+
+  .ctrl-btn {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+  }
+
+  .ctrl-btn:hover { background: var(--surface2); border-color: var(--accent); }
+  .ctrl-btn.danger { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.4); color: var(--red); }
+  .ctrl-btn.danger:hover { background: rgba(239,68,68,.3); }
+
+  /* Chat sidebar */
+  .vc-chat {
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+
+  .chat-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted2);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .chat-messages::-webkit-scrollbar { width: 3px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .msg {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .msg-sender {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+  }
+
+  .msg.ai .msg-sender { color: var(--accent); }
+  .msg.user .msg-sender { color: var(--green); text-align: right; }
+
+  .msg-bubble {
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.55;
+    max-width: 90%;
+  }
+
+  .msg.ai .msg-bubble {
+    background: rgba(59,130,246,.1);
+    border: 1px solid rgba(59,130,246,.2);
+    border-radius: 4px 12px 12px 12px;
+    align-self: flex-start;
+  }
+
+  .msg.user .msg-bubble {
+    background: rgba(16,185,129,.1);
+    border: 1px solid rgba(16,185,129,.2);
+    border-radius: 12px 4px 12px 12px;
+    align-self: flex-end;
+    text-align: right;
+  }
+
+  .msg-bubble .math { font-family: 'JetBrains Mono', monospace; color: var(--accent3); font-size: 12px; }
+
+  .chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .chat-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    transition: border-color .15s;
+  }
+
+  .chat-input:focus { border-color: var(--accent); }
+
+  .send-btn {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border: none; border-radius: 8px;
+    color: #fff; cursor: pointer;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover { background: #2563eb; transform: scale(1.05); }
+
+  /* ═══════════════════════════════════
+     PANEL 2 — ANALOGY & ANIMATION
+  ═══════════════════════════════════ */
+  #panel-analogy {
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 32px;
+    gap: 24px;
+  }
+
+  #panel-analogy::-webkit-scrollbar { width: 4px; }
+  #panel-analogy::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .section-sub { font-size: 13px; color: var(--muted2); }
+
+  .analogy-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .acard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    position: relative;
+    overflow: hidden;
+    transition: transform .2s, border-color .2s;
+    cursor: pointer;
+  }
+
+  .acard:hover { transform: translateY(-3px); border-color: var(--accent); }
+
+  .acard::before {
+    content: '';
+    position: absolute;
+    top: -40%; right: -20%;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    opacity: .07;
+  }
+
+  .acard.orange::before { background: #f97316; }
+  .acard.blue::before { background: #3b82f6; }
+  .acard.green::before { background: #10b981; }
+
+  .acard-icon { font-size: 32px; margin-bottom: 14px; }
+  .acard-formula {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    color: var(--accent3);
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+
+  .acard-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .acard-desc { font-size: 12px; color: var(--muted2); line-height: 1.6; }
+
+  .acard-tag {
+    display: inline-block;
+    margin-top: 12px;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  .tag-orange { background: rgba(249,115,22,.15); color: #fb923c; }
+  .tag-blue { background: rgba(59,130,246,.15); color: #60a5fa; }
+  .tag-green { background: rgba(16,185,129,.15); color: #34d399; }
+
+  /* Animation demo */
+  .anim-demo {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .anim-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .anim-header-left {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .anim-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .anim-body {
+    display: flex;
+    gap: 0;
+  }
+
+  .anim-stage {
+    flex: 1;
+    min-height: 200px;
+    position: relative;
+    background: #070b14;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+  }
+
+  /* The sphere animation */
+  .sphere-3d {
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8, #0f172a);
+    box-shadow: 0 0 40px rgba(59,130,246,.5), inset -15px -15px 30px rgba(0,0,0,.5);
+    position: relative;
+    animation: sphere-rot 6s ease-in-out infinite;
+  }
+
+  @keyframes sphere-rot {
+    0%,100%{transform:scale(1) rotate(0deg)} 50%{transform:scale(1.05) rotate(5deg)}
+  }
+
+  .sphere-equator {
+    position: absolute;
+    top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 100px; height: 30px;
+    border: 1.5px dashed rgba(255,255,255,.2);
+    border-radius: 50%;
+  }
+
+  .circle-overlay {
+    position: absolute;
+    width: 100px; height: 100px;
+    border: 2px dashed rgba(34,211,238,.5);
+    border-radius: 50%;
+    animation: orbit 4s linear infinite;
+  }
+
+  @keyframes orbit {
+    from{transform:rotate(0deg)} to{transform:rotate(360deg)}
+  }
+
+  .r-arrow {
+    position: absolute;
+    bottom: 8px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--accent3);
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+  }
+
+  .four-circles {
+    position: absolute;
+    right: 20px; top: 50%; transform: translateY(-50%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .mini-flat-circle {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(249,115,22,.3), rgba(234,88,12,.5));
+    border: 1px solid rgba(249,115,22,.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+    color: #fb923c;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    animation: pop-in .4s ease both;
+  }
+
+  .mini-flat-circle:nth-child(1){animation-delay:.1s}
+  .mini-flat-circle:nth-child(2){animation-delay:.3s}
+  .mini-flat-circle:nth-child(3){animation-delay:.5s}
+  .mini-flat-circle:nth-child(4){animation-delay:.7s}
+
+  @keyframes pop-in {
+    from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1}
+  }
+
+  .equals-large {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%,-50%);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    color: var(--muted);
+  }
+
+  .anim-steps {
+    width: 220px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .step-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-text { font-size: 12px; color: var(--muted2); line-height: 1.55; }
+  .step-text strong { color: var(--text); }
+
+  .play-btn-row {
+    display: flex; gap: 8px;
+    padding: 12px 22px;
+    border-top: 1px solid var(--border);
+  }
+
+  .play-btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    transition: all .15s;
+  }
+
+  .play-btn.primary { background: var(--accent); color: #fff; }
+  .play-btn.primary:hover { background: #2563eb; }
+  .play-btn.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .play-btn.secondary:hover { border-color: var(--accent); }
+
+  /* ═══════════════════════════════════
+     PANEL 3 — QUIZ
+  ═══════════════════════════════════ */
+  #panel-quiz {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  #panel-quiz::-webkit-scrollbar { width: 4px; }
+  #panel-quiz::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .quiz-shell {
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .quiz-top {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .xp-bar-wrap {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .xp-info { flex: 1; }
+  .xp-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: .8px; }
+
+  .xp-track {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .xp-fill {
+    height: 100%;
+    width: 65%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent3));
+    border-radius: 4px;
+    position: relative;
+    animation: xp-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes xp-glow {
+    0%,100%{box-shadow:0 0 8px rgba(99,102,241,.4)} 50%{box-shadow:0 0 16px rgba(34,211,238,.6)}
+  }
+
+  .level-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .level-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent3);
+    line-height: 1;
+  }
+
+  .level-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  .streak-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(245,158,11,.12);
+    border: 1px solid rgba(245,158,11,.3);
+    border-radius: 10px;
+    padding: 10px 18px;
+  }
+
+  .streak-fire { font-size: 20px; }
+  .streak-num { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--yellow); }
+  .streak-lbl { font-size: 10px; color: var(--muted2); }
+
+  /* Question card */
+  .q-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .q-top {
+    background: linear-gradient(135deg, rgba(59,130,246,.1), rgba(99,102,241,.08));
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .q-meta { display: flex; gap: 8px; align-items: center; }
+  .q-num { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .8px; }
+
+  .diff-badge {
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+
+  .diff-medium { background: rgba(245,158,11,.15); color: var(--yellow); }
+  .diff-easy { background: rgba(16,185,129,.15); color: var(--green); }
+
+  .timer {
+    display: flex; align-items: center; gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .timer.warning { color: var(--red); animation: blink .5s ease-in-out infinite; }
+
+  .q-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+    margin-top: 8px;
+  }
+
+  .q-formula-hint {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent3);
+    background: rgba(34,211,238,.08);
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(34,211,238,.2);
+    display: inline-block;
+    margin-top: 6px;
+  }
+
+  .q-options {
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .q-opt {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    cursor: pointer;
+    transition: all .18s;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .q-opt:hover:not(.selected):not(.correct):not(.wrong) {
+    border-color: var(--accent);
+    background: rgba(59,130,246,.06);
+    transform: scale(1.01);
+  }
+
+  .q-opt.correct {
+    border-color: var(--green);
+    background: rgba(16,185,129,.1);
+    animation: correct-flash .4s ease;
+  }
+
+  .q-opt.wrong {
+    border-color: var(--red);
+    background: rgba(239,68,68,.08);
+  }
+
+  .q-opt.selected:not(.correct):not(.wrong) {
+    border-color: var(--accent2);
+    background: rgba(99,102,241,.1);
+  }
+
+  @keyframes correct-flash {
+    0%{transform:scale(1)} 30%{transform:scale(1.03)} 100%{transform:scale(1)}
+  }
+
+  .opt-letter {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+    color: var(--muted2);
+  }
+
+  .q-opt.correct .opt-letter { background: var(--green); border-color: var(--green); color: #fff; }
+  .q-opt.wrong .opt-letter { background: var(--red); border-color: var(--red); color: #fff; }
+  .q-opt.selected:not(.correct):not(.wrong) .opt-letter { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+  .opt-text { font-size: 14px; line-height: 1.4; }
+  .opt-math { font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--accent3); display: block; font-weight: 500; }
+
+  /* Feedback card */
+  .feedback-card {
+    margin: 0 24px 20px;
+    background: rgba(16,185,129,.08);
+    border: 1px solid rgba(16,185,129,.25);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: none;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .feedback-card.show { display: flex; animation: slide-up .3s ease; }
+  .feedback-card.wrong-fb { background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.25); }
+
+  @keyframes slide-up {
+    from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1}
+  }
+
+  .fb-icon { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+  .fb-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .fb-title.green { color: var(--green); }
+  .fb-title.red { color: var(--red); }
+  .fb-body { font-size: 13px; color: var(--muted2); line-height: 1.6; }
+  .fb-math { font-family: 'JetBrains Mono', monospace; color: var(--accent3); }
+
+  .q-footer {
+    padding: 14px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .next-btn {
+    padding: 10px 22px;
+    background: var(--accent);
+    border: none;
+    border-radius: 9px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all .15s;
+    display: none;
+  }
+
+  .next-btn.show { display: flex; align-items: center; gap: 6px; }
+  .next-btn:hover { background: #2563eb; transform: translateX(2px); }
+
+  /* Progress dots */
+  .q-dots {
+    display: flex; gap: 6px;
+  }
+
+  .q-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .q-dot.done { background: var(--green); }
+  .q-dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
+  .q-dot.wrong-done { background: var(--red); }
+
+  /* Leaderboard mini */
+  .leaderboard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .lb-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted2);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .lb-rows { padding: 8px 0; }
+
+  .lb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    transition: background .15s;
+  }
+
+  .lb-row:hover { background: rgba(255,255,255,.02); }
+  .lb-row.me { background: rgba(59,130,246,.07); }
+
+  .lb-rank {
+    width: 22px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .lb-rank.gold { color: #f59e0b; }
+  .lb-rank.silver { color: #94a3b8; }
+  .lb-rank.bronze { color: #b45309; }
+
+  .lb-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .lb-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .lb-score {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent3);
+    font-weight: 500;
+  }
+
+  .acard-active-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 0 0 16px 16px;
+    background: transparent;
+    transition: background .2s;
+  }
+
+  .acard.selected-orange { border-color: #f97316; box-shadow: 0 0 20px rgba(249,115,22,.2); }
+  .acard.selected-orange .acard-active-bar { background: linear-gradient(90deg, #f97316, #fb923c); }
+  .acard.selected-blue { border-color: var(--accent); box-shadow: 0 0 20px rgba(59,130,246,.2); }
+  .acard.selected-blue .acard-active-bar { background: linear-gradient(90deg, var(--accent2), var(--accent3)); }
+  .acard.selected-green { border-color: var(--green); box-shadow: 0 0 20px rgba(16,185,129,.2); }
+  .acard.selected-green .acard-active-bar { background: linear-gradient(90deg, var(--green), #34d399); }
+
+  .play-indicator {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: .5px;
+    transition: color .2s;
+  }
+
+  .acard:hover .play-indicator { color: var(--text); }
+
+  /* SVG canvas for analogy stages */
+  .av-svg { width: 100%; height: 100%; }
+
+
+
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">MathLogic<span class="logo-dot">.bot</span></div>
+    <div style="font-size:12px;color:var(--muted);margin-left:4px;">AI Math Tutor</div>
+
+    <div class="tab-bar">
+      <button class="tab active" onclick="switchTab('vc', this)">📹 Video Call <span class="badge">LIVE</span></button>
+      <button class="tab" onclick="switchTab('analogy', this)">🎨 Analogi & Animasi</button>
+      <button class="tab" onclick="switchTab('quiz', this)">🎮 Kuis Adaptif</button>
+    </div>
+  </header>
+
+  <!-- ────────────────────────────────
+       PANEL 1 — VIDEO CALL
+  ──────────────────────────────────── -->
+  <div class="panel active" id="panel-vc">
+
+    <div class="vc-main">
+      <!-- Avatar Stage -->
+      <div class="avatar-stage">
+        <div class="avatar-rings"></div>
+        <div class="avatar-rings"></div>
+        <div class="avatar-rings"></div>
+        <div class="avatar-glow"></div>
+        <div class="avatar-face">🤖</div>
+        <div class="avatar-status">
+          <div class="status-dot"></div>
+          MathLogic AI sedang menjelaskan
+          <div class="voice-bars">
+            <div class="voice-bar"></div>
+            <div class="voice-bar"></div>
+            <div class="voice-bar"></div>
+            <div class="voice-bar"></div>
+            <div class="voice-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Whiteboard -->
+      <div class="whiteboard">
+        <div class="wb-grid"></div>
+
+        <div class="wb-toolbar">
+          <div class="wb-tool active" title="Pilih">✏️</div>
+          <div class="wb-tool" title="Pena">🖊</div>
+          <div class="wb-tool" title="Teks">T</div>
+          <div class="wb-tool" title="Bentuk">⬜</div>
+          <div class="wb-tool" title="Hapus">🗑</div>
+          <div class="wb-tool" title="Foto">📷</div>
+        </div>
+
+        <div class="wb-content">
+          <div class="wb-title">📋 Papan Tulis Interaktif</div>
+
+          <div class="formula-box">
+            <div class="formula-label">Rumus yang sedang dibahas</div>
+            <div class="formula-main">
+              L = <span class="f-highlight">4</span>π<span class="f-highlight">r²</span>
+            </div>
+            <div class="formula-breakdown">
+              <div class="fb-item"><span>4</span> = empat lingkaran</div>
+              <div class="fb-item"><span>π</span> = pi ≈ 3.14</div>
+              <div class="fb-item"><span>r²</span> = jari-jari kuadrat</div>
+              <div class="fb-item"><span>L</span> = luas permukaan</div>
+            </div>
+          </div>
+
+          <div class="analogy-row">
+            <div class="circle-viz">
+              <div class="mini-circle"></div>
+              <div class="mini-circle"></div>
+              <div class="mini-circle"></div>
+              <div class="mini-circle"></div>
+            </div>
+            <div class="equals-sign">=</div>
+            <div class="orange-ball"></div>
+            <div class="analogy-text">
+              Kupas kulit jeruk, lalu ratakan. Kulit itu bisa menutupi <strong>tepat 4 lingkaran</strong> sebesar belahan jeruknya. Itulah asal angka <strong>4</strong> di rumus!
+            </div>
+          </div>
+        </div>
+
+        <!-- VC Controls -->
+        <div class="vc-controls">
+          <div class="ctrl-btn" title="Mikrofon">🎙</div>
+          <div class="ctrl-btn" title="Kamera">📷</div>
+          <div class="ctrl-btn" title="Layar">🖥</div>
+          <div class="ctrl-btn" title="Chat">💬</div>
+          <div class="ctrl-btn" title="Rekam">⏺</div>
+          <div class="ctrl-btn danger" title="Akhiri">📵</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Panel -->
+    <div class="vc-chat">
+      <div class="chat-header">💬 Live Chat</div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg ai">
+          <div class="msg-sender">MathLogic AI</div>
+          <div class="msg-bubble">Halo! Hari ini kita bahas Luas Permukaan Bola. Siapkan jeruk ya, kita mulai dengan analogi seru! 🍊</div>
+        </div>
+        <div class="msg user">
+          <div class="msg-sender">Kamu</div>
+          <div class="msg-bubble">Oke siap! Aku punya jeruknya 😄</div>
+        </div>
+        <div class="msg ai">
+          <div class="msg-sender">MathLogic AI</div>
+          <div class="msg-bubble">Coba kupas kulitnya lalu bayangkan menutupi 4 lingkaran dengan diameter sama. Itulah rumus <span class="math">4πr²</span>!</div>
+        </div>
+        <div class="msg user">
+          <div class="msg-sender">Kamu</div>
+          <div class="msg-bubble">Oh jadi angka 4 itu dari kulitnya ya? Baru ngerti!</div>
+        </div>
+        <div class="msg ai">
+          <div class="msg-sender">MathLogic AI</div>
+          <div class="msg-bubble">Tepat sekali! Sekarang, kalau <span class="math">r</span> jadi 2× lipat, luas permukaannya jadi berapa kali? 🤔</div>
+        </div>
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chatInput" placeholder="Ketik pertanyaan..." onkeydown="if(event.key==='Enter')sendMsg()">
+        <button class="send-btn" onclick="sendMsg()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       PANEL 2 — ANALOGY & ANIMATION
+  ──────────────────────────────────── -->
+  <div class="panel" id="panel-analogy">
+    <div style="width:100%">
+
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+        <div>
+          <div class="section-title">🎨 Visual Analogi & Animasi</div>
+          <div class="section-sub">Rumus matematika divisualisasikan dengan objek nyata agar logikanya langsung masuk</div>
+        </div>
+      </div>
+
+      <!-- Card selector row -->
+      <div class="analogy-cards" style="margin-bottom:20px;" id="acardRow">
+        <div class="acard orange" id="acard-0" onclick="selectAnalogy(0)">
+          <div class="acard-active-bar"></div>
+          <div class="acard-icon">🍊</div>
+          <div class="acard-formula">L = 4πr²</div>
+          <div class="acard-title">Luas Permukaan Bola</div>
+          <div class="acard-desc">Kupas jeruk → ratakan → 4 lingkaran penuh. Visualisasi langsung kenapa ada angka 4.</div>
+          <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;">
+            <div class="acard-tag tag-orange">Analogi Jeruk</div>
+            <div class="play-indicator" id="pi-0">▶ Coba</div>
+          </div>
+        </div>
+        <div class="acard blue" id="acard-1" onclick="selectAnalogy(1)">
+          <div class="acard-active-bar"></div>
+          <div class="acard-icon">🍕</div>
+          <div class="acard-formula">L = πr²</div>
+          <div class="acard-title">Luas Lingkaran</div>
+          <div class="acard-desc">Pizza dipotong ke segitiga-segitiga kecil, lalu disusun jadi persegi panjang. Panjangnya = πr!</div>
+          <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;">
+            <div class="acard-tag tag-blue">Analogi Pizza</div>
+            <div class="play-indicator" id="pi-1">▶ Coba</div>
+          </div>
+        </div>
+        <div class="acard green" id="acard-2" onclick="selectAnalogy(2)">
+          <div class="acard-active-bar"></div>
+          <div class="acard-icon">📐</div>
+          <div class="acard-formula">a² + b² = c²</div>
+          <div class="acard-title">Teorema Pythagoras</div>
+          <div class="acard-desc">Dua kotak kecil yang luasnya sama persis dengan kotak besar pada sisi miring.</div>
+          <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;">
+            <div class="acard-tag tag-green">Analogi Kotak</div>
+            <div class="play-indicator" id="pi-2">▶ Coba</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive analogy viewer -->
+      <div id="analogyViewer" style="display:none;margin-bottom:24px;">
+        <div class="anim-demo">
+          <div class="anim-header">
+            <div class="anim-header-left">
+              <div style="font-size:18px;" id="avIcon">🍊</div>
+              <div>
+                <div class="anim-title" id="avTitle">Luas Permukaan Bola</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;" id="avSub">Klik langkah untuk melihat visualisasinya</div>
+              </div>
+            </div>
+            <button onclick="closeAnalogy()" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted2);padding:5px 12px;border-radius:7px;cursor:pointer;font-size:12px;font-family:'DM Sans',sans-serif;">✕ Tutup</button>
+          </div>
+          <div class="anim-body">
+            <div class="anim-stage" id="avStage" style="min-height:220px;flex:1;"></div>
+            <div class="anim-steps" id="avSteps" style="width:230px;padding:16px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;"></div>
+          </div>
+          <div class="play-btn-row">
+            <button class="play-btn primary" onclick="avNext()">▶ Langkah Berikutnya</button>
+            <button class="play-btn secondary" onclick="avReset()">↺ Ulangi dari Awal</button>
+            <div style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent3);padding:8px 0;" id="avCounter">1 / 4</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Animation Demo -->
+      <div class="anim-demo">
+        <div class="anim-header">
+          <div class="anim-header-left">
+            <div style="font-size:18px;">🎬</div>
+            <div>
+              <div class="anim-title">Animasi: Kenapa Rumus Bola = 4πr²?</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">Klik tombol untuk memutar ulang langkah demi langkah</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <div style="font-size:11px;color:var(--muted);">Langkah</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent3);" id="stepCounter">1 / 4</div>
+          </div>
+        </div>
+
+        <div class="anim-body">
+          <div class="anim-stage" id="animStage">
+            <!-- Rendered by JS below -->
+          </div>
+
+          <div class="anim-steps">
+            <div class="step-item" id="step1">
+              <div class="step-num">1</div>
+              <div class="step-text"><strong>Ambil sebuah bola</strong> dengan jari-jari <span style="color:var(--accent3);font-family:'JetBrains Mono',monospace;">r</span>. Ini yang ingin kita hitung luas kulitnya.</div>
+            </div>
+            <div class="step-item" id="step2">
+              <div class="step-num" style="background:var(--surface2);color:var(--muted)">2</div>
+              <div class="step-text" style="color:var(--muted)"><strong>Bayangkan lingkaran</strong> berdiameter 2r — sama persis dengan "belahan" bola tersebut.</div>
+            </div>
+            <div class="step-item" id="step3">
+              <div class="step-num" style="background:var(--surface2);color:var(--muted)">3</div>
+              <div class="step-text" style="color:var(--muted)"><strong>Kupas kulitnya,</strong> lalu tutupi lingkaran tadi. Ternyata pas menutupi <strong>4 lingkaran!</strong></div>
+            </div>
+            <div class="step-item" id="step4">
+              <div class="step-num" style="background:var(--surface2);color:var(--muted)">4</div>
+              <div class="step-text" style="color:var(--muted)"><strong>Kesimpulan:</strong> L = 4 × πr² karena kulit bola = 4 lingkaran dengan jari-jari yang sama.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="play-btn-row">
+          <button class="play-btn primary" onclick="nextStep()">▶ Langkah Berikutnya</button>
+          <button class="play-btn secondary" onclick="resetSteps()">↺ Ulangi</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────
+       PANEL 3 — QUIZ
+  ──────────────────────────────────── -->
+  <div class="panel" id="panel-quiz">
+    <div class="quiz-shell">
+
+      <!-- Stats Bar -->
+      <div class="quiz-top">
+        <div class="xp-bar-wrap">
+          <div class="xp-info">
+            <div class="xp-label">⚡ XP Progress — Luas Permukaan</div>
+            <div class="xp-track"><div class="xp-fill"></div></div>
+          </div>
+          <div class="level-badge">
+            <div class="level-num">7</div>
+            <div class="level-lbl">Level</div>
+          </div>
+        </div>
+        <div class="streak-pill">
+          <div class="streak-fire">🔥</div>
+          <div>
+            <div class="streak-num">5</div>
+            <div class="streak-lbl">Hari Beruntun</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Question Card -->
+      <div class="q-card">
+        <div class="q-top">
+          <div>
+            <div class="q-meta">
+              <span class="q-num">Soal 1 dari 5</span>
+              <span class="diff-badge diff-medium">Sedang</span>
+            </div>
+            <div class="q-text">Jika jari-jari bola <em>r</em> dijadikan dua kali lipat, luas permukaannya menjadi berapa kali lebih besar?</div>
+            <div class="q-formula-hint">L = 4πr²</div>
+          </div>
+          <div class="timer" id="timerDisplay">⏱ 30s</div>
+        </div>
+
+        <div class="q-options" id="qOptions">
+          <div class="q-opt" onclick="selectAnswer(this, false, 'A')">
+            <div class="opt-letter">A</div>
+            <div class="opt-text"><span class="opt-math">2×</span>Dua kali lipat</div>
+          </div>
+          <div class="q-opt" onclick="selectAnswer(this, true, 'B')">
+            <div class="opt-letter">B</div>
+            <div class="opt-text"><span class="opt-math">4×</span>Empat kali lipat</div>
+          </div>
+          <div class="q-opt" onclick="selectAnswer(this, false, 'C')">
+            <div class="opt-letter">C</div>
+            <div class="opt-text"><span class="opt-math">8×</span>Delapan kali lipat</div>
+          </div>
+          <div class="q-opt" onclick="selectAnswer(this, false, 'D')">
+            <div class="opt-letter">D</div>
+            <div class="opt-text"><span class="opt-math">16×</span>Enam belas kali lipat</div>
+          </div>
+        </div>
+
+        <!-- Feedback -->
+        <div class="feedback-card" id="feedbackCard">
+          <div class="fb-icon" id="fbIcon">✅</div>
+          <div>
+            <div class="fb-title green" id="fbTitle">Betul! Luar Biasa! 🎉</div>
+            <div class="fb-body" id="fbBody">
+              Karena rumusnya <span class="fb-math">L = 4πr²</span>, saat r menjadi 2r maka r² menjadi (2r)² = <span class="fb-math">4r²</span>. Jadi luas permukaan naik 4 kali lipat. Logika kuadrat ini sangat penting!
+            </div>
+          </div>
+        </div>
+
+        <div class="q-footer">
+          <div class="q-dots">
+            <div class="q-dot done"></div>
+            <div class="q-dot active"></div>
+            <div class="q-dot"></div>
+            <div class="q-dot"></div>
+            <div class="q-dot"></div>
+          </div>
+          <button class="next-btn" id="nextBtn">Soal Berikutnya →</button>
+        </div>
+      </div>
+
+      <!-- Leaderboard -->
+      <div class="leaderboard">
+        <div class="lb-header">🏆 Papan Skor — Minggu Ini</div>
+        <div class="lb-rows">
+          <div class="lb-row">
+            <div class="lb-rank gold">🥇</div>
+            <div class="lb-avatar" style="background:rgba(245,158,11,.15)">👑</div>
+            <div class="lb-name">Rania S.</div>
+            <div class="lb-score">2,840 XP</div>
+          </div>
+          <div class="lb-row">
+            <div class="lb-rank silver">🥈</div>
+            <div class="lb-avatar" style="background:rgba(148,163,184,.1)">😎</div>
+            <div class="lb-name">Daffa R.</div>
+            <div class="lb-score">2,610 XP</div>
+          </div>
+          <div class="lb-row me">
+            <div class="lb-rank" style="color:var(--accent)">3</div>
+            <div class="lb-avatar" style="background:rgba(59,130,246,.15)">🙋</div>
+            <div class="lb-name">Kamu <span style="font-size:10px;color:var(--accent);margin-left:4px;">← Ini kamu</span></div>
+            <div class="lb-score">1,980 XP</div>
+          </div>
+          <div class="lb-row">
+            <div class="lb-rank bronze">🥉</div>
+            <div class="lb-avatar" style="background:rgba(180,83,9,.1)">🤓</div>
+            <div class="lb-name">Nisa A.</div>
+            <div class="lb-score">1,750 XP</div>
+          </div>
+          <div class="lb-row">
+            <div class="lb-rank" style="color:var(--muted)">5</div>
+            <div class="lb-avatar" style="background:rgba(99,102,241,.1)">😄</div>
+            <div class="lb-name">Bintang M.</div>
+            <div class="lb-score">1,420 XP</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── TAB SWITCH ───
+function switchTab(id, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+// ─── CHAT ───
+function sendMsg() {
+  const input = document.getElementById('chatInput');
+  const val = input.value.trim();
+  if (!val) return;
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML += `<div class="msg user"><div class="msg-sender">Kamu</div><div class="msg-bubble">${val}</div></div>`;
+  input.value = '';
+  msgs.scrollTop = msgs.scrollHeight;
+  setTimeout(() => {
+    msgs.innerHTML += `<div class="msg ai"><div class="msg-sender">MathLogic AI</div><div class="msg-bubble">Pertanyaan bagus! Mari kita lihat di papan tulis… 🧑‍🏫</div></div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  }, 900);
+}
+
+// ─── ANIMATION STEPS (bottom anim-demo) ───
+let currentStep = 1;
+const totalSteps = 4;
+const stages = [
+  `<div class="sphere-3d"><div class="sphere-equator"></div><div class="circle-overlay"></div></div><div class="r-arrow">← r →</div>`,
+  `<div style="position:relative;width:80px;height:80px;"><div style="width:80px;height:80px;border-radius:50%;border:2.5px dashed rgba(59,130,246,.6);display:flex;align-items:center;justify-content:center;"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent3)">πr²</span></div></div><div style="position:absolute;bottom:16px;font-size:11px;color:var(--muted2)">1 Lingkaran = πr²</div>`,
+  `<div class="four-circles"><div class="mini-flat-circle">πr²</div><div class="mini-flat-circle">πr²</div><div class="mini-flat-circle">πr²</div><div class="mini-flat-circle">πr²</div></div><div class="sphere-3d" style="width:60px;height:60px;opacity:.6;"></div><div style="position:absolute;bottom:16px;font-size:12px;color:var(--yellow);font-weight:600;">Kulit = 4 Lingkaran!</div>`,
+  `<div style="text-align:center;padding:16px;"><div style="font-family:'JetBrains Mono',monospace;font-size:26px;color:#fff;margin-bottom:12px;">L = <span style="color:var(--accent3)">4</span>π<span style="color:var(--accent3)">r²</span></div><div style="font-size:12px;color:var(--green);font-weight:600;">✅ Terbukti!</div><div style="font-size:11px;color:var(--muted2);margin-top:6px;">4 × Luas Lingkaran = Luas Permukaan Bola</div></div>`
+];
+
+function renderStep(n) {
+  document.getElementById('animStage').innerHTML = stages[n - 1];
+  document.getElementById('stepCounter').textContent = `${n} / ${totalSteps}`;
+  document.querySelectorAll('[id^=step]').forEach((el, i) => {
+    const num = el.querySelector('.step-num');
+    const txt = el.querySelector('.step-text');
+    if (i + 1 < n) { num.style.background='var(--green)'; num.style.color='#fff'; txt.style.color='var(--text)'; }
+    else if (i + 1 === n) { num.style.background='var(--accent)'; num.style.color='#fff'; txt.style.color='var(--text)'; }
+    else { num.style.background='var(--surface2)'; num.style.color='var(--muted)'; txt.style.color='var(--muted)'; }
+  });
+}
+function nextStep() { if (currentStep < totalSteps) { currentStep++; renderStep(currentStep); } }
+function resetSteps() { currentStep = 1; renderStep(1); }
+renderStep(1);
+
+// ═══════════════════════════════════════════
+// ─── INTERACTIVE ANALOGY VIEWER ───
+// ═══════════════════════════════════════════
+
+const ANALOGIES = [
+  // 0 — BOLA (Jeruk)
+  {
+    icon: '🍊', title: 'Luas Permukaan Bola', formula: 'L = 4πr²',
+    sub: 'Analogi kulit jeruk — kenapa harus dikali 4?',
+    selectedClass: 'selected-orange',
+    steps: [
+      {
+        label: 'Ini bolanya', desc: 'Perhatikan bola dengan jari-jari <b style="color:var(--accent3)">r</b>. Kita mau tahu: berapa luas seluruh kulitnya?',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="bg0" cx="38%" cy="35%"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1e3a8a"/></radialGradient>
+            </defs>
+            <circle cx="160" cy="110" r="80" fill="url(#bg0)" opacity="0.15"/>
+            <circle cx="160" cy="110" r="78" fill="none" stroke="rgba(59,130,246,.3)" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <circle cx="160" cy="110" r="70" fill="url(#bg0)"/>
+            <ellipse cx="160" cy="110" rx="70" ry="20" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="1.5" stroke-dasharray="5 3"/>
+            <line x1="160" y1="110" x2="230" y2="110" stroke="#22d3ee" stroke-width="2"/>
+            <text x="197" y="104" fill="#22d3ee" font-size="14" font-family="JetBrains Mono">r</text>
+            <text x="100" y="205" fill="#94a3b8" font-size="12" font-family="DM Sans,sans-serif">Bola dengan jari-jari r</text>
+          </svg>`
+      },
+      {
+        label: 'Buat lingkaran pembanding', desc: 'Buat lingkaran datar dengan jari-jari <b style="color:var(--accent3)">r</b> yang sama. Luas lingkaran ini = πr².',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="bg1" cx="38%" cy="35%"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1e3a8a"/></radialGradient>
+            </defs>
+            <circle cx="100" cy="110" r="65" fill="url(#bg1)" opacity="0.3"/>
+            <circle cx="100" cy="110" r="62" fill="none" stroke="rgba(59,130,246,.5)" stroke-width="2" stroke-dasharray="8 4"/>
+            <text x="100" y="115" fill="#22d3ee" font-size="13" font-family="JetBrains Mono" text-anchor="middle">πr²</text>
+            <line x1="100" y1="110" x2="162" y2="110" stroke="#22d3ee" stroke-width="2"/>
+            <text x="133" y="104" fill="#22d3ee" font-size="13" font-family="JetBrains Mono">r</text>
+            <text x="230" y="100" fill="#94a3b8" font-size="12" font-family="DM Sans,sans-serif">1 lingkaran</text>
+            <text x="230" y="118" fill="#22d3ee" font-size="13" font-family="JetBrains Mono">= πr²</text>
+          </svg>`
+      },
+      {
+        label: 'Kupas & ratakan kulitnya', desc: 'Bayangkan mengupas seluruh kulit bola, lalu meratakan potongannya di atas lingkaran tadi. Satu lingkaran tertutup penuh!',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="orng" cx="40%" cy="35%"><stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#ea580c"/></radialGradient>
+            </defs>
+            <g opacity="0.5">
+              <circle cx="68" cy="110" r="52" fill="url(#orng)"/>
+              <text x="68" y="115" fill="white" font-size="11" font-family="JetBrains Mono" text-anchor="middle">πr²</text>
+            </g>
+            <text x="130" y="115" fill="#64748b" font-size="18" text-anchor="middle">→</text>
+            <circle cx="210" cy="110" r="52" fill="url(#orng)" opacity="0.9"/>
+            <text x="210" y="105" fill="white" font-size="11" font-family="JetBrains Mono" text-anchor="middle">kulit bola</text>
+            <text x="210" y="120" fill="white" font-size="11" font-family="JetBrains Mono" text-anchor="middle">= 1 lingkaran</text>
+            <text x="160" y="195" fill="#94a3b8" font-size="11" font-family="DM Sans,sans-serif" text-anchor="middle">Kulit bola = 1× lingkaran πr²</text>
+          </svg>`
+      },
+      {
+        label: 'Ternyata butuh 4 lingkaran!', desc: 'Lakukan terus sampai semua kulit habis. Ternyata kulit satu bola bisa menutupi <b style="color:#fb923c">tepat 4 lingkaran!</b> Makanya rumusnya 4 × πr².',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="orng2" cx="40%" cy="35%"><stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#ea580c"/></radialGradient>
+            </defs>
+            <circle cx="80" cy="80" r="44" fill="url(#orng2)" opacity="0.9"/>
+            <text x="80" y="76" fill="white" font-size="9" font-family="JetBrains Mono" text-anchor="middle">πr²</text>
+            <text x="80" y="88" fill="rgba(255,255,255,.7)" font-size="9" font-family="DM Sans" text-anchor="middle">①</text>
+            <circle cx="180" cy="80" r="44" fill="url(#orng2)" opacity="0.9"/>
+            <text x="180" y="76" fill="white" font-size="9" font-family="JetBrains Mono" text-anchor="middle">πr²</text>
+            <text x="180" y="88" fill="rgba(255,255,255,.7)" font-size="9" font-family="DM Sans" text-anchor="middle">②</text>
+            <circle cx="80" cy="165" r="44" fill="url(#orng2)" opacity="0.9"/>
+            <text x="80" y="161" fill="white" font-size="9" font-family="JetBrains Mono" text-anchor="middle">πr²</text>
+            <text x="80" y="173" fill="rgba(255,255,255,.7)" font-size="9" font-family="DM Sans" text-anchor="middle">③</text>
+            <circle cx="180" cy="165" r="44" fill="url(#orng2)" opacity="0.9"/>
+            <text x="180" y="161" fill="white" font-size="9" font-family="JetBrains Mono" text-anchor="middle">πr²</text>
+            <text x="180" y="173" fill="rgba(255,255,255,.7)" font-size="9" font-family="DM Sans" text-anchor="middle">④</text>
+            <text x="270" y="120" fill="#f59e0b" font-size="13" font-family="JetBrains Mono" text-anchor="middle" transform="rotate(-90,270,120)">= 4πr² ✓</text>
+          </svg>`
+      }
+    ]
+  },
+
+  // 1 — LINGKARAN (Pizza)
+  {
+    icon: '🍕', title: 'Luas Lingkaran', formula: 'L = πr²',
+    sub: 'Analogi pizza — dari lingkaran jadi persegi panjang',
+    selectedClass: 'selected-blue',
+    steps: [
+      {
+        label: 'Ini pizza-nya (lingkaran)', desc: 'Kita punya lingkaran utuh dengan jari-jari <b style="color:var(--accent3)">r</b> dan keliling = <b style="color:var(--accent3)">2πr</b>.',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="pz" cx="40%" cy="35%"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></radialGradient>
+            </defs>
+            <circle cx="160" cy="110" r="85" fill="url(#pz)" opacity="0.85"/>
+            <circle cx="160" cy="110" r="85" fill="none" stroke="#f59e0b" stroke-width="2"/>
+            <line x1="160" y1="110" x2="245" y2="110" stroke="white" stroke-width="2"/>
+            <text x="200" y="104" fill="white" font-size="14" font-family="JetBrains Mono" font-weight="bold">r</text>
+            <path d="M245 110 A85 85 0 0 0 160 25" fill="none" stroke="white" stroke-width="1.5" stroke-dasharray="5 3"/>
+            <text x="218" y="68" fill="white" font-size="10" font-family="JetBrains Mono">2πr</text>
+          </svg>`
+      },
+      {
+        label: 'Potong jadi irisan-irisan', desc: 'Potong pizza menjadi irisan-irisan segitiga kecil yang sama besar, seperti potongan pizza biasa.',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="pz2" cx="40%" cy="35%"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></radialGradient>
+            </defs>
+            ${[0,1,2,3,4,5,6,7].map(i => {
+              const a1 = (i * 45) * Math.PI / 180;
+              const a2 = ((i+1) * 45) * Math.PI / 180;
+              const r = 82, cx = 160, cy = 110;
+              const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+              const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+              return `<path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 0,1 ${x2},${y2} Z" fill="url(#pz2)" stroke="#92400e" stroke-width="1.5" opacity="0.85"/>`;
+            }).join('')}
+          </svg>`
+      },
+      {
+        label: 'Susun ulang irisannya', desc: 'Ambil semua irisan dan susun selang-seling membentuk bangun baru. Mulai kelihatan seperti persegi panjang!',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="pz3" cx="40%" cy="35%"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></radialGradient>
+            </defs>
+            ${[0,1,2,3,4,5,6,7].map(i => {
+              const flip = i % 2 === 0;
+              const w = 30, h = 70, x = 20 + i * 35, y = flip ? 75 : 85;
+              const pts = flip
+                ? `${x},${y+h} ${x+w/2},${y} ${x+w},${y+h}`
+                : `${x},${y} ${x+w/2},${y+h} ${x+w},${y}`;
+              return `<polygon points="${pts}" fill="url(#pz3)" stroke="#92400e" stroke-width="1" opacity="0.9"/>`;
+            }).join('')}
+            <text x="160" y="185" fill="#94a3b8" font-size="11" font-family="DM Sans,sans-serif" text-anchor="middle">Irisan disusun selang-seling</text>
+          </svg>`
+      },
+      {
+        label: 'Jadi persegi panjang!', desc: 'Semakin kecil irisannya → makin sempurna persegi panjangnya! Panjang = <b style="color:var(--accent3)">πr</b>, Tinggi = <b style="color:var(--accent3)">r</b>. Luas = πr × r = <b style="color:#fbbf24">πr²</b> ✓',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="pz4" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+            </defs>
+            <rect x="35" y="70" width="250" height="80" rx="4" fill="url(#pz4)" opacity="0.85"/>
+            <line x1="35" y1="165" x2="285" y2="165" stroke="#22d3ee" stroke-width="2" marker-end="url(#arr)"/>
+            <text x="160" y="180" fill="#22d3ee" font-size="12" font-family="JetBrains Mono" text-anchor="middle">πr (½ keliling)</text>
+            <line x1="295" y1="70" x2="295" y2="150" stroke="#22d3ee" stroke-width="2"/>
+            <text x="305" y="115" fill="#22d3ee" font-size="12" font-family="JetBrains Mono">r</text>
+            <text x="160" y="116" fill="white" font-size="15" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">πr × r = πr² ✓</text>
+          </svg>`
+      }
+    ]
+  },
+
+  // 2 — PYTHAGORAS
+  {
+    icon: '📐', title: 'Teorema Pythagoras', formula: 'a² + b² = c²',
+    sub: 'Visualisasi kotak — kenapa kuadrat sisi = kuadrat hipotenusa',
+    selectedClass: 'selected-green',
+    steps: [
+      {
+        label: 'Ini segitiga siku-sikunya', desc: 'Segitiga siku-siku dengan sisi tegak <b style="color:var(--accent3)">a</b> dan <b style="color:var(--accent3)">b</b>, serta sisi miring <b style="color:#f59e0b">c</b>.',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="80,170 80,60 200,170" fill="rgba(99,102,241,.2)" stroke="#6366f1" stroke-width="2"/>
+            <rect x="80" y="155" width="15" height="15" fill="none" stroke="#6366f1" stroke-width="1.5"/>
+            <text x="60" y="120" fill="#22d3ee" font-size="16" font-family="JetBrains Mono" font-weight="bold">a</text>
+            <text x="135" y="190" fill="#22d3ee" font-size="16" font-family="JetBrains Mono" font-weight="bold">b</text>
+            <text x="148" y="110" fill="#f59e0b" font-size="16" font-family="JetBrains Mono" font-weight="bold">c</text>
+            <text x="160" y="205" fill="#94a3b8" font-size="11" font-family="DM Sans" text-anchor="middle">Sisi miring c adalah yang terpanjang</text>
+          </svg>`
+      },
+      {
+        label: 'Gambar kotak di sisi a dan b', desc: 'Gambar kotak (persegi) di setiap sisi tegak. Luas kotak pertama = <b style="color:var(--accent3)">a²</b>, kotak kedua = <b style="color:var(--accent3)">b²</b>.',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="110,160 110,80 190,160" fill="rgba(99,102,241,.15)" stroke="#6366f1" stroke-width="2"/>
+            <rect x="110" y="148" width="12" height="12" fill="none" stroke="#6366f1" stroke-width="1.2"/>
+            <rect x="30" y="80" width="80" height="80" fill="rgba(34,211,238,.1)" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5 3"/>
+            <text x="70" y="126" fill="#22d3ee" font-size="14" font-family="JetBrains Mono" text-anchor="middle">a²</text>
+            <rect x="110" y="160" width="80" height="50" fill="rgba(34,211,238,.1)" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5 3"/>
+            <text x="150" y="190" fill="#22d3ee" font-size="14" font-family="JetBrains Mono" text-anchor="middle">b²</text>
+          </svg>`
+      },
+      {
+        label: 'Gambar kotak di sisi miring c', desc: 'Sekarang gambar juga kotak di sisi miring. Luas kotak ini = <b style="color:#f59e0b">c²</b>.',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="110,170 110,80 200,170" fill="rgba(99,102,241,.15)" stroke="#6366f1" stroke-width="2"/>
+            <rect x="110" y="158" width="12" height="12" fill="none" stroke="#6366f1" stroke-width="1.2"/>
+            <rect x="30" y="80" width="80" height="90" fill="rgba(34,211,238,.1)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="70" y="130" fill="#22d3ee" font-size="12" font-family="JetBrains Mono" text-anchor="middle">a²</text>
+            <rect x="110" y="170" width="90" height="45" fill="rgba(34,211,238,.1)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="155" y="197" fill="#22d3ee" font-size="12" font-family="JetBrains Mono" text-anchor="middle">b²</text>
+            <polygon points="110,80 200,170 248,122 158,32" fill="rgba(245,158,11,.12)" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3"/>
+            <text x="205" y="100" fill="#f59e0b" font-size="13" font-family="JetBrains Mono">c²</text>
+          </svg>`
+      },
+      {
+        label: 'a² + b² = c² terbukti!', desc: 'Luas kotak kecil pertama <b style="color:var(--accent3)">a²</b> + Luas kotak kecil kedua <b style="color:var(--accent3)">b²</b> = Luas kotak besar <b style="color:#f59e0b">c²</b>. Selalu tepat, untuk segitiga siku-siku manapun!',
+        render: () => `
+          <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+            <rect x="20" y="60" width="70" height="70" rx="6" fill="rgba(34,211,238,.15)" stroke="#22d3ee" stroke-width="2"/>
+            <text x="55" y="100" fill="#22d3ee" font-size="18" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">a²</text>
+            <text x="100" y="100" fill="#64748b" font-size="22" font-family="JetBrains Mono" text-anchor="middle">+</text>
+            <rect x="115" y="60" width="70" height="70" rx="6" fill="rgba(34,211,238,.15)" stroke="#22d3ee" stroke-width="2"/>
+            <text x="150" y="100" fill="#22d3ee" font-size="18" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">b²</text>
+            <text x="196" y="100" fill="#64748b" font-size="22" font-family="JetBrains Mono" text-anchor="middle">=</text>
+            <rect x="210" y="40" width="90" height="90" rx="6" fill="rgba(245,158,11,.15)" stroke="#f59e0b" stroke-width="2.5"/>
+            <text x="255" y="91" fill="#f59e0b" font-size="18" font-family="JetBrains Mono" font-weight="bold" text-anchor="middle">c²</text>
+            <text x="160" y="175" fill="#10b981" font-size="13" font-family="Syne,sans-serif" font-weight="700" text-anchor="middle">a² + b² = c²  ✓  Terbukti!</text>
+          </svg>`
+      }
+    ]
+  }
+];
+
+let activeAnalogy = -1;
+let avStep = 0;
+
+function selectAnalogy(idx) {
+  // toggle off if same card clicked again
+  if (activeAnalogy === idx) { closeAnalogy(); return; }
+  activeAnalogy = idx;
+  avStep = 0;
+  const a = ANALOGIES[idx];
+
+  // update card highlights
+  document.querySelectorAll('.acard').forEach((c, i) => {
+    c.classList.remove('selected-orange','selected-blue','selected-green');
+    document.getElementById(`pi-${i}`).textContent = '▶ Coba';
+  });
+  document.getElementById(`acard-${idx}`).classList.add(a.selectedClass);
+  document.getElementById(`pi-${idx}`).textContent = '▼ Aktif';
+
+  // fill viewer header
+  document.getElementById('avIcon').textContent = a.icon;
+  document.getElementById('avTitle').textContent = a.title;
+  document.getElementById('avSub').textContent = a.sub;
+
+  // build step list
+  const stepsEl = document.getElementById('avSteps');
+  stepsEl.innerHTML = a.steps.map((s, i) => `
+    <div class="step-item" id="avs-${i}" onclick="avJump(${i})" style="cursor:pointer;">
+      <div class="step-num" id="avnum-${i}" style="background:var(--surface2);color:var(--muted)">${i+1}</div>
+      <div class="step-text" id="avtxt-${i}" style="color:var(--muted)">${s.label}</div>
+    </div>`).join('');
+
+  document.getElementById('analogyViewer').style.display = 'block';
+  document.getElementById('analogyViewer').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  avRenderStep();
+}
+
+function avRenderStep() {
+  const a = ANALOGIES[activeAnalogy];
+  const s = a.steps[avStep];
+  const stage = document.getElementById('avStage');
+  stage.style.opacity = '0';
+  stage.style.transition = 'opacity .25s';
+  setTimeout(() => {
+    stage.innerHTML = `
+      <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:12px;">
+        ${s.render()}
+        <div style="font-size:12px;color:var(--muted2);text-align:center;line-height:1.6;max-width:260px;padding:0 8px;">${s.desc}</div>
+      </div>`;
+    stage.style.opacity = '1';
+  }, 150);
+
+  document.getElementById('avCounter').textContent = `${avStep+1} / ${a.steps.length}`;
+
+  a.steps.forEach((_, i) => {
+    const num = document.getElementById(`avnum-${i}`);
+    const txt = document.getElementById(`avtxt-${i}`);
+    if (!num) return;
+    if (i < avStep) { num.style.background='var(--green)'; num.style.color='#fff'; txt.style.color='var(--text)'; }
+    else if (i === avStep) { num.style.background='var(--accent)'; num.style.color='#fff'; txt.style.color='var(--text)'; txt.style.fontWeight='600'; }
+    else { num.style.background='var(--surface2)'; num.style.color='var(--muted)'; txt.style.color='var(--muted)'; txt.style.fontWeight='400'; }
+  });
+}
+
+function avNext() {
+  if (activeAnalogy < 0) return;
+  if (avStep < ANALOGIES[activeAnalogy].steps.length - 1) { avStep++; avRenderStep(); }
+}
+
+function avJump(i) {
+  avStep = i;
+  avRenderStep();
+}
+
+function avReset() {
+  avStep = 0;
+  avRenderStep();
+}
+
+function closeAnalogy() {
+  activeAnalogy = -1;
+  document.getElementById('analogyViewer').style.display = 'none';
+  document.querySelectorAll('.acard').forEach((c, i) => {
+    c.classList.remove('selected-orange','selected-blue','selected-green');
+    document.getElementById(`pi-${i}`).textContent = '▶ Coba';
+  });
+}
+
+// ─── QUIZ ───
+let answered = false;
+let timerVal = 30;
+const timerEl = document.getElementById('timerDisplay');
+
+const interval = setInterval(() => {
+  if (answered) return;
+  timerVal--;
+  timerEl.textContent = `⏱ ${timerVal}s`;
+  if (timerVal <= 10) timerEl.classList.add('warning');
+  if (timerVal <= 0) { clearInterval(interval); autoFail(); }
+}, 1000);
+
+function selectAnswer(el, isCorrect, letter) {
+  if (answered) return;
+  answered = true;
+  clearInterval(interval);
+  const fb = document.getElementById('feedbackCard');
+  document.querySelectorAll('.q-opt').forEach(o => {
+    o.style.pointerEvents = 'none';
+    if (o.querySelector('.opt-letter').textContent === 'B') o.classList.add('correct');
+  });
+  if (isCorrect) {
+    fb.classList.add('show'); fb.classList.remove('wrong-fb');
+    document.getElementById('fbIcon').textContent = '✅';
+    document.getElementById('fbTitle').className = 'fb-title green';
+    document.getElementById('fbTitle').textContent = 'Betul! Luar Biasa! 🎉';
+    document.getElementById('fbBody').innerHTML = `Karena rumusnya <span class="fb-math">L = 4πr²</span>, saat r menjadi 2r maka r² menjadi (2r)² = <span class="fb-math">4r²</span>. Jadi luas permukaan naik 4 kali lipat!`;
+  } else {
+    el.classList.add('wrong');
+    fb.classList.add('show', 'wrong-fb');
+    document.getElementById('fbIcon').textContent = '❌';
+    document.getElementById('fbTitle').className = 'fb-title red';
+    document.getElementById('fbTitle').textContent = 'Hampir! Yuk pelajari lagi.';
+    document.getElementById('fbBody').innerHTML = `Karena r dikuadratkan, (2r)² = <span class="fb-math">4r²</span>. Jadi luas permukaannya naik <span class="fb-math">4 kali</span>, bukan 2 kali.`;
+  }
+  document.getElementById('nextBtn').classList.add('show');
+}
+
+function autoFail() {
+  answered = true;
+  document.querySelectorAll('.q-opt').forEach(o => {
+    o.style.pointerEvents = 'none';
+    if (o.querySelector('.opt-letter').textContent === 'B') o.classList.add('correct');
+  });
+  const fb = document.getElementById('feedbackCard');
+  fb.classList.add('show', 'wrong-fb');
+  document.getElementById('fbIcon').textContent = '⏰';
+  document.getElementById('fbTitle').className = 'fb-title red';
+  document.getElementById('fbTitle').textContent = 'Waktu Habis!';
+  document.getElementById('fbBody').innerHTML = `Jawaban yang benar adalah <span class="fb-math">4×</span>. Karena r dikuadratkan: (2r)² = 4r².`;
+  document.getElementById('nextBtn').classList.add('show');
+}
+</script>
+</body>
+</html>
